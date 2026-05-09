@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>LinkHub - URL Redirector</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics-compat.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+    * { font-family: 'Inter', sans-serif; }
+
+    body {
+      background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+      min-height: 100vh;
+    }
+
+    .glass {
+      background: rgba(255,255,255,0.07);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+
+    .glass-card {
+      background: rgba(255,255,255,0.05);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.10);
+      transition: all 0.3s ease;
+    }
+
+    .glass-card:hover {
+      background: rgba(255,255,255,0.10);
+      transform: translateY(-2px);
+      box-shadow: 0 12px 40px rgba(0,0,0,0.3);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      transition: all 0.3s ease;
+    }
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #764ba2, #667eea);
+      transform: translateY(-1px);
+      box-shadow: 0 8px 25px rgba(102,126,234,0.4);
+    }
+
+    .btn-danger {
+      background: linear-gradient(135deg, #f093fb, #f5576c);
+      transition: all 0.3s ease;
+    }
+    .btn-danger:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 25px rgba(245,87,108,0.4);
+    }
+
+    .btn-go {
+      background: linear-gradient(135deg, #4facfe, #00f2fe);
+      transition: all 0.3s ease;
+    }
+    .btn-go:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 25px rgba(79,172,254,0.4);
+    }
+
+    .input-field {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.15);
+      color: white;
+      transition: all 0.3s ease;
+    }
+    .input-field:focus {
+      outline: none;
+      border-color: #667eea;
+      background: rgba(255,255,255,0.12);
+      box-shadow: 0 0 0 3px rgba(102,126,234,0.2);
+    }
+    .input-field::placeholder { color: rgba(255,255,255,0.4); }
+
+    .modal-overlay {
+      background: rgba(0,0,0,0.7);
+      backdrop-filter: blur(8px);
+    }
+
+    .tag-badge {
+      background: linear-gradient(135deg, #667eea33, #764ba233);
+      border: 1px solid rgba(102,126,234,0.3);
+      color: #a78bfa;
+    }
+
+    .ad-unit {
+      background: rgba(255,255,255,0.03);
+      border: 1px dashed rgba(255,255,255,0.1);
+      border-radius: 12px;
+      min-height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .loader {
+      border: 3px solid rgba(255,255,255,0.1);
+      border-top: 3px solid #667eea;
+      border-radius: 50%;
+      width: 32px;
+      height: 32px;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .pulse-dot {
+      width: 8px; height: 8px;
+      background: #4ade80;
+      border-radius: 50%;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(1.3); }
+    }
+
+    .redirect-countdown {
+      background: linear-gradient(135deg, #f093fb22, #f5576c22);
+      border: 1px solid rgba(245,87,108,0.3);
+    }
+
+    .link-icon {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      width: 42px; height: 42px;
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(255,255,255,0.05); }
+    ::-webkit-scrollbar-thumb { background: rgba(102,126,234,0.5); border-radius: 3px; }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      z-index: 9999;
+      padding: 14px 22px;
+      border-radius: 12px;
+      color: white;
+      font-weight: 500;
+      font-size: 14px;
+      transform: translateY(100px);
+      opacity: 0;
+      transition: all 0.4s cubic-bezier(0.175,0.885,0.32,1.275);
+      max-width: 320px;
+    }
+    .toast.show {
+      transform: translateY(0);
+      opacity: 1;
+    }
+    .toast.success { background: linear-gradient(135deg, #11998e, #38ef7d); }
+    .toast.error { background: linear-gradient(135deg, #f5576c, #f093fb); }
+    .toast.info { background: linear-gradient(135deg, #4facfe, #00f2fe); }
+
+    .section-divider {
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.15), transparent);
+      margin: 32px 0;
+    }
+  </style>
+</head>
+<body class="text-white">
+
+  <!-- Ad Unit 1 - Top Banner -->
+  <div class="ad-unit mx-auto max-w-4xl mt-3 mx-3" id="ad-top">
+    <script src="https://pl29375030.profitablecpmratenetwork.com/0e/ce/ae/0eceae579b930bb201974fba5e8916a6.js"></script>
+  </div>
+
+  <!-- Header -->
+  <header class="glass sticky top-0 z-50 mt-2">
+    <div class="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl btn-primary flex items-center justify-center shadow-lg">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold text-white">LinkHub</h1>
+          <p class="text-xs text-white/50">URL Redirector</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+        <div class="flex items-center gap-2 text-xs text-white/60">
+          <div class="pulse-dot"></div>
+          <span id="link-count-header">0 links</span>
+        </div>
+        <button onclick="openAdminLogin()" id="admin-btn"
+          class="btn-primary text-white text-sm font-semibold px-4 py-2 rounded-xl flex items-center gap-2 shadow-lg">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 10a3 3 0 11-6 0 3 3 0 016 0m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+          <span id="admin-btn-text">Admin</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-5xl mx-auto px-4 py-8">
+
+    <!-- Hero Section -->
+    <div class="text-center mb-10">
+      <div class="inline-flex items-center gap-2 glass px-4 py-2 rounded-full text-sm text-white/70 mb-6">
+        <svg class="w-4 h-4 text-purple-400" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+        </svg>
+        Fast & Secure Link Redirects
+      </div>
+      <h2 class="text-4xl md:text-5xl font-extrabold text-white mb-4 leading-tight">
+        Your Links, <span class="text-transparent bg-clip-text" style="background-image: linear-gradient(135deg,#667eea,#f093fb)">Everywhere</span>
+      </h2>
+      <p class="text-white/60 text-lg max-w-xl mx-auto">Browse all available redirect links below. Click any link to be redirected instantly.</p>
+    </div>
+
+
+
+    <!-- Search Bar -->
+    <div class="relative mb-8">
+      <svg class="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-white/40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0"/>
+      </svg>
+      <input type="text" id="search-input" placeholder="Search links by title or tag..."
+        class="input-field w-full pl-12 pr-4 py-4 rounded-2xl text-sm" oninput="filterLinks()"/>
+    </div>
+
+
+
+    <!-- Links Grid -->
+    <div id="loading-state" class="flex flex-col items-center justify-center py-20 gap-4">
+      <div class="loader"></div>
+      <p class="text-white/50 text-sm">Loading links...</p>
+    </div>
+
+    <div id="empty-state" class="hidden flex flex-col items-center justify-center py-20 gap-4">
+      <div class="w-20 h-20 glass rounded-2xl flex items-center justify-center mb-2">
+        <svg class="w-10 h-10 text-white/30" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/>
+        </svg>
+      </div>
+      <h3 class="text-white/60 text-lg font-semibold">No links available</h3>
+      <p class="text-white/30 text-sm text-center max-w-xs">No redirect links have been added yet. Check back later!</p>
+    </div>
+
+    <div id="links-grid" class="hidden grid gap-4 grid-cols-1 md:grid-cols-2">
+    </div>
+
+
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="text-center py-8 text-white/30 text-sm">
+    <p>© 2025 LinkHub · Powered by Firebase</p>
+  </footer>
+
+  <!-- ===================== ADMIN LOGIN MODAL ===================== -->
+  <div id="login-modal" class="hidden fixed inset-0 z-50 modal-overlay flex items-center justify-center p-4">
+    <div class="glass rounded-3xl p-8 w-full max-w-sm shadow-2xl">
+      <div class="text-center mb-8">
+        <div class="w-16 h-16 btn-primary rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-xl">
+          <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+          </svg>
+        </div>
+        <h3 class="text-2xl font-bold text-white">Admin Login</h3>
+        <p class="text-white/50 text-sm mt-1">Access restricted to administrators</p>
+      </div>
+      <div class="space-y-4">
+        <div>
+          <label class="text-white/70 text-sm font-medium block mb-2">Username</label>
+          <input type="text" id="login-username" placeholder="Enter username"
+            class="input-field w-full px-4 py-3 rounded-xl text-sm" autocomplete="off"/>
+        </div>
+        <div>
+          <label class="text-white/70 text-sm font-medium block mb-2">Passcode</label>
+          <div class="relative">
+            <input type="password" id="login-password" placeholder="Enter passcode"
+              class="input-field w-full px-4 py-3 rounded-xl text-sm pr-12" autocomplete="off"
+              onkeydown="if(event.key==='Enter') doLogin()"/>
+            <button onclick="togglePassword()" class="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 hover:text-white/70 transition">
+              <svg id="eye-icon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div id="login-error" class="hidden text-red-400 text-sm text-center bg-red-400/10 py-2 px-3 rounded-xl"></div>
+        <button onclick="doLogin()" class="btn-primary w-full py-3 rounded-xl font-semibold text-white text-sm mt-2">
+          Login as Admin
+        </button>
+        <button onclick="closeModal('login-modal')" class="w-full py-3 rounded-xl font-semibold text-white/60 text-sm hover:text-white/90 transition">
+          Cancel
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== ADD LINK MODAL ===================== -->
+  <div id="add-modal" class="hidden fixed inset-0 z-50 modal-overlay flex items-center justify-center p-4">
+    <div class="glass rounded-3xl p-8 w-full max-w-md shadow-2xl">
+      <div class="flex items-center justify-between mb-8">
+        <div>
+          <h3 class="text-2xl font-bold text-white">Add New Link</h3>
+          <p class="text-white/50 text-sm mt-1">Create a redirect link</p>
+        </div>
+        <button onclick="closeModal('add-modal')" class="w-9 h-9 glass rounded-xl flex items-center justify-center hover:bg-white/10 transition text-white/60 hover:text-white">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div class="space-y-5">
+        <div>
+          <label class="text-white/70 text-sm font-medium block mb-2">
+            <span class="text-purple-400">*</span> Link Title
+          </label>
+          <input type="text" id="add-title" placeholder="e.g. My Awesome Product"
+            class="input-field w-full px-4 py-3 rounded-xl text-sm"/>
+        </div>
+        <div>
+          <label class="text-white/70 text-sm font-medium block mb-2">
+            <span class="text-purple-400">*</span> Destination URL
+          </label>
+          <input type="url" id="add-url" placeholder="https://example.com"
+            class="input-field w-full px-4 py-3 rounded-xl text-sm"/>
+        </div>
+        <div>
+          <label class="text-white/70 text-sm font-medium block mb-2">Description <span class="text-white/30">(optional)</span></label>
+          <textarea id="add-desc" placeholder="Short description about this link..." rows="2"
+            class="input-field w-full px-4 py-3 rounded-xl text-sm resize-none"></textarea>
+        </div>
+        <div>
+          <label class="text-white/70 text-sm font-medium block mb-2">Tag / Category <span class="text-white/30">(optional)</span></label>
+          <input type="text" id="add-tag" placeholder="e.g. Product, Tool, Resource"
+            class="input-field w-full px-4 py-3 rounded-xl text-sm"/>
+        </div>
+        <div id="add-error" class="hidden text-red-400 text-sm text-center bg-red-400/10 py-2 px-3 rounded-xl"></div>
+        <div class="flex gap-3 pt-2">
+          <button onclick="closeModal('add-modal')" class="flex-1 py-3 rounded-xl font-semibold text-white/60 glass text-sm hover:bg-white/10 transition">
+            Cancel
+          </button>
+          <button onclick="addLink()" id="add-btn"
+            class="flex-1 btn-primary py-3 rounded-xl font-semibold text-white text-sm flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+            </svg>
+            Add Link
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== REDIRECT MODAL ===================== -->
+  <div id="redirect-modal" class="hidden fixed inset-0 z-50 modal-overlay flex items-center justify-center p-4">
+    <div class="glass rounded-3xl p-8 w-full max-w-sm shadow-2xl text-center">
+      <div class="w-16 h-16 btn-go rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-xl">
+        <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
+        </svg>
+      </div>
+      <h3 class="text-2xl font-bold text-white mb-2">Redirecting...</h3>
+      <p class="text-white/60 text-sm mb-2">You're being redirected to:</p>
+      <p id="redirect-url-display" class="text-cyan-400 text-xs break-all mb-6 bg-white/5 px-3 py-2 rounded-xl"></p>
+      <div class="redirect-countdown rounded-2xl p-4 mb-6">
+        <div class="text-5xl font-extrabold text-white mb-1" id="countdown-num">5</div>
+        <div class="text-white/60 text-sm">seconds remaining</div>
+      </div>
+      <button onclick="cancelRedirect()" class="w-full py-3 rounded-xl font-semibold text-white/70 glass text-sm hover:bg-white/10 transition">
+        Cancel
+      </button>
+    </div>
+  </div>
+
+  <!-- ===================== DELETE CONFIRM MODAL ===================== -->
+  <div id="delete-modal" class="hidden fixed inset-0 z-50 modal-overlay flex items-center justify-center p-4">
+    <div class="glass rounded-3xl p-8 w-full max-w-sm shadow-2xl text-center">
+      <div class="w-16 h-16 btn-danger rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-xl">
+        <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+        </svg>
+      </div>
+      <h3 class="text-2xl font-bold text-white mb-2">Delete Link?</h3>
+      <p class="text-white/60 text-sm mb-8">This action cannot be undone. The redirect link will be permanently removed.</p>
+      <div class="flex gap-3">
+        <button onclick="closeModal('delete-modal')" class="flex-1 py-3 rounded-xl font-semibold text-white/60 glass text-sm hover:bg-white/10 transition">
+          Cancel
+        </button>
+        <button onclick="confirmDelete()" class="flex-1 btn-danger py-3 rounded-xl font-semibold text-white text-sm">
+          Delete
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Floating Panel -->
+  <div id="admin-panel" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-40">
+    <div class="glass rounded-2xl px-5 py-3 flex items-center gap-4 shadow-2xl">
+      <div class="flex items-center gap-2">
+        <div class="pulse-dot"></div>
+        <span class="text-white/70 text-sm font-medium">Admin Mode</span>
+      </div>
+      <div class="h-4 w-px bg-white/20"></div>
+      <button onclick="openAddModal()" class="btn-primary px-4 py-2 rounded-xl text-white text-sm font-semibold flex items-center gap-2">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+        </svg>
+        Add Link
+      </button>
+      <button onclick="logoutAdmin()" class="glass px-4 py-2 rounded-xl text-white/60 text-sm hover:text-white hover:bg-white/10 transition">
+        Logout
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast"></div>
+
+  <!-- ===================== JAVASCRIPT ===================== -->
+  <script>
+    // Firebase Config
+    const firebaseConfig = {
+      apiKey: "AIzaSyBRdukrD1dM5AJmbAh7JPT2yWsHdgzbvzw",
+      authDomain: "ssss-19e02.firebaseapp.com",
+      projectId: "ssss-19e02",
+      storageBucket: "ssss-19e02.firebasestorage.app",
+      messagingSenderId: "17505490718",
+      appId: "1:17505490718:web:505a11b64236129907db0f",
+      measurementId: "G-P4EY62HW01"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+    firebase.analytics();
+
+    // State
+    let isAdmin = false;
+    let allLinks = [];
+    let deleteTargetId = null;
+    let redirectTimer = null;
+    let countdownInterval = null;
+
+    // Admin credentials
+    const ADMIN_USER = "saditha";
+    const ADMIN_PASS = "binodi";
+
+    // ========= INIT =========
+    window.addEventListener('DOMContentLoaded', () => {
+      loadLinks();
+    });
+
+    // ========= FIREBASE LOAD LINKS =========
+    function loadLinks() {
+      db.collection("redirect_links")
+        .orderBy("createdAt", "desc")
+        .onSnapshot((snapshot) => {
+          allLinks = [];
+          snapshot.forEach((doc) => {
+            allLinks.push({ id: doc.id, ...doc.data() });
+          });
+          renderLinks(allLinks);
+          document.getElementById('link-count-header').textContent = allLinks.length + ' link' + (allLinks.length !== 1 ? 's' : '');
+        }, (err) => {
+          console.error("Firestore error:", err);
+          showLoading(false);
+          showEmpty(true);
+        });
+    }
+
+    // ========= RENDER LINKS =========
+    function renderLinks(links) {
+      showLoading(false);
+      const grid = document.getElementById('links-grid');
+      const empty = document.getElementById('empty-state');
+
+      if (links.length === 0) {
+        grid.classList.add('hidden');
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+      grid.classList.remove('hidden');
+
+      grid.innerHTML = '';
+      links.forEach((link) => {
+        grid.appendChild(createLinkCard(link));
+      });
+    }
+
+    function createLinkCard(link) {
+      const card = document.createElement('div');
+      card.className = 'glass-card rounded-2xl p-5';
+      card.dataset.id = link.id;
+
+      const domain = getDomain(link.url);
+      const favicon = `https://www.google.com/s2/favicons?domain=${domain}&sz=32`;
+      const tagHtml = link.tag ? `<span class="tag-badge text-xs px-2 py-1 rounded-lg font-medium">${escapeHtml(link.tag)}</span>` : '';
+      const descHtml = link.description ? `<p class="text-white/50 text-xs mt-1 leading-relaxed line-clamp-2">${escapeHtml(link.description)}</p>` : '';
+      const adminControls = isAdmin ? `
+        <button onclick="openDeleteModal('${link.id}')" title="Delete"
+          class="w-8 h-8 rounded-lg bg-red-500/10 hover:bg-red-500/30 flex items-center justify-center transition text-red-400 hover:text-red-300 flex-shrink-0">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+          </svg>
+        </button>` : '';
+
+      card.innerHTML = `
+        <div class="flex items-start gap-4">
+          <div class="link-icon shadow-lg">
+            <img src="${favicon}" class="w-5 h-5 rounded" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"
+              alt="${domain}"/>
+            <svg class="w-5 h-5 text-white hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/>
+            </svg>
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <h4 class="text-white font-semibold text-sm leading-tight truncate">${escapeHtml(link.title)}</h4>
+                ${descHtml}
+                <p class="text-white/30 text-xs mt-1 truncate">${escapeHtml(link.url)}</p>
+              </div>
+              <div class="flex items-center gap-2 flex-shrink-0">
+                ${adminControls}
+              </div>
+            </div>
+            <div class="flex items-center justify-between mt-3">
+              <div class="flex items-center gap-2">
+                ${tagHtml}
+                <span class="text-white/25 text-xs">${formatDate(link.createdAt)}</span>
+              </div>
+              <button onclick="initiateRedirect('${escapeJs(link.url)}', '${escapeJs(link.title)}')"
+                class="btn-go text-white text-xs font-bold px-4 py-2 rounded-xl flex items-center gap-1.5 shadow-lg">
+                Visit
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M17 8l4 4m0 0l-4 4m4-4H3"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+      return card;
+    }
+
+    // ========= FILTER / SEARCH =========
+    function filterLinks() {
+      const q = document.getElementById('search-input').value.toLowerCase().trim();
+      if (!q) { renderLinks(allLinks); return; }
+      const filtered = allLinks.filter(l =>
+        l.title.toLowerCase().includes(q) ||
+        (l.tag && l.tag.toLowerCase().includes(q)) ||
+        (l.description && l.description.toLowerCase().includes(q))
+      );
+      renderLinks(filtered);
+    }
+
+    // ========= REDIRECT =========
+    function initiateRedirect(url, title) {
+      clearRedirectTimers();
+      document.getElementById('redirect-url-display').textContent = url;
+      document.getElementById('countdown-num').textContent = '5';
+      openModal('redirect-modal');
+      let count = 5;
+      countdownInterval = setInterval(() => {
+        count--;
+        document.getElementById('countdown-num').textContent = count;
+        if (count <= 0) {
+          clearRedirectTimers();
+          closeModal('redirect-modal');
+          window.open(url, '_blank');
+        }
+      }, 1000);
+    }
+
+    function cancelRedirect() {
+      clearRedirectTimers();
+      closeModal('redirect-modal');
+    }
+
+    function clearRedirectTimers() {
+      if (countdownInterval) { clearInterval(countdownInterval); countdownInterval = null; }
+      if (redirectTimer) { clearTimeout(redirectTimer); redirectTimer = null; }
+    }
+
+    // ========= ADMIN LOGIN =========
+    function openAdminLogin() {
+      if (isAdmin) { logoutAdmin(); return; }
+      document.getElementById('login-username').value = '';
+      document.getElementById('login-password').value = '';
+      document.getElementById('login-error').classList.add('hidden');
+      openModal('login-modal');
+      setTimeout(() => document.getElementById('login-username').focus(), 100);
+    }
+
+    function doLogin() {
+      const user = document.getElementById('login-username').value.trim();
+      const pass = document.getElementById('login-password').value.trim();
+      const errEl = document.getElementById('login-error');
+      if (!user || !pass) {
+        errEl.textContent = 'Please fill in all fields.';
+        errEl.classList.remove('hidden'); return;
+      }
+      if (user === ADMIN_USER && pass === ADMIN_PASS) {
+        isAdmin = true;
+        closeModal('login-modal');
+        document.getElementById('admin-btn-text').textContent = 'Logout';
+        document.getElementById('admin-panel').classList.remove('hidden');
+        renderLinks(allLinks);
+        showToast('Welcome, Admin! 🎉', 'success');
+      } else {
+        errEl.textContent = 'Invalid username or passcode.';
+        errEl.classList.remove('hidden');
+        document.getElementById('login-password').value = '';
+      }
+    }
+
+    function logoutAdmin() {
+      isAdmin = false;
+      document.getElementById('admin-btn-text').textContent = 'Admin';
+      document.getElementById('admin-panel').classList.add('hidden');
+      renderLinks(allLinks);
+      showToast('Logged out successfully.', 'info');
+    }
+
+    function togglePassword() {
+      const input = document.getElementById('login-password');
+      input.type = input.type === 'password' ? 'text' : 'password';
+    }
+
+    // ========= ADD LINK =========
+    function openAddModal() {
+      if (!isAdmin) return;
+      document.getElementById('add-title').value = '';
+      document.getElementById('add-url').value = '';
+      document.getElementById('add-desc').value = '';
+      document.getElementById('add-tag').value = '';
+      document.getElementById('add-error').classList.add('hidden');
+      openModal('add-modal');
+      setTimeout(() => document.getElementById('add-title').focus(), 100);
+    }
+
+    async function addLink() {
+      if (!isAdmin) return;
+      const title = document.getElementById('add-title').value.trim();
+      const url = document.getElementById('add-url').value.trim();
+      const desc = document.getElementById('add-desc').value.trim();
+      const tag = document.getElementById('add-tag').value.trim();
+      const errEl = document.getElementById('add-error');
+      const btn = document.getElementById('add-btn');
+
+      if (!title) {
+        errEl.textContent = 'Please enter a link title.';
+        errEl.classList.remove('hidden'); return;
+      }
+      if (!url) {
+        errEl.textContent = 'Please enter a destination URL.';
+        errEl.classList.remove('hidden'); return;
+      }
+      if (!isValidUrl(url)) {
+        errEl.textContent = 'Please enter a valid URL (starting with http:// or https://).';
+        errEl.classList.remove('hidden'); return;
+      }
+
+      errEl.classList.add('hidden');
+      btn.disabled = true;
+      btn.innerHTML = '<div class="loader w-5 h-5 border-2"></div> Adding...';
+
+      try {
+        await db.collection("redirect_links").add({
+          title, url,
+          description: desc || '',
+          tag: tag || '',
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        closeModal('add-modal');
+        showToast('Link added successfully! ✅', 'success');
+      } catch (err) {
+        errEl.textContent = 'Failed to add link. Please try again.';
+        errEl.classList.remove('hidden');
+        console.error(err);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+        </svg> Add Link`;
+      }
+    }
+
+    // ========= DELETE LINK =========
+    function openDeleteModal(id) {
+      if (!isAdmin) return;
+      deleteTargetId = id;
+      openModal('delete-modal');
+    }
+
+    async function confirmDelete() {
+      if (!isAdmin || !deleteTargetId) return;
+      try {
+        await db.collection("redirect_links").doc(deleteTargetId).delete();
+        closeModal('delete-modal');
+        showToast('Link deleted.', 'error');
+        deleteTargetId = null;
+      } catch (err) {
+        console.error(err);
+        showToast('Failed to delete link.', 'error');
+      }
+    }
+
+    // ========= MODAL HELPERS =========
+    function openModal(id) {
+      document.getElementById(id).classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    }
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+
+    // Close modal on backdrop click
+    document.querySelectorAll('.modal-overlay').forEach(modal => {
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) {
+          if (modal.id === 'redirect-modal') cancelRedirect();
+          else closeModal(modal.id);
+        }
+      });
+    });
+
+    // ========= TOAST =========
+    function showToast(msg, type = 'info') {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = `toast ${type} show`;
+      setTimeout(() => t.classList.remove('show'), 3000);
+    }
+
+    // ========= UI STATE HELPERS =========
+    function showLoading(show) {
+      document.getElementById('loading-state').classList.toggle('hidden', !show);
+    }
+    function showEmpty(show) {
+      document.getElementById('empty-state').classList.toggle('hidden', !show);
+    }
+
+    // ========= UTILS =========
+    function isValidUrl(str) {
+      try { const u = new URL(str); return u.protocol === 'http:' || u.protocol === 'https:'; }
+      catch { return false; }
+    }
+
+    function getDomain(url) {
+      try { return new URL(url).hostname; } catch { return ''; }
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    function escapeJs(str) {
+      return String(str).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'\\"');
+    }
+
+    function formatDate(ts) {
+      if (!ts) return '';
+      const d = ts.toDate ? ts.toDate() : new Date(ts);
+      return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+  </script>
+</body>
+</html>
